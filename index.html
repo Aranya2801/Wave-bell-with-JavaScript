@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="WaveBell — Advanced Web Audio Synthesizer & Real-Time Visualizer built with pure JavaScript and Web Audio API." />
+  <meta name="keywords" content="web audio, synthesizer, bell, waveform, visualizer, JavaScript, DSP" />
+  <meta name="author" content="Aranya2801" />
+  <meta property="og:title" content="WaveBell — Advanced Audio Synthesizer" />
+  <meta property="og:description" content="Real-time waveform visualizer, bell synthesizer, and audio recorder." />
+  <meta property="og:type" content="website" />
+  <title>🔔 WaveBell — Advanced Audio Synthesizer & Visualizer</title>
+  <link rel="stylesheet" href="src/styles.css" />
+  <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml" />
+</head>
+<body>
+
+<!-- ─── LOADING SCREEN ─────────────────────────────────────── -->
+<div id="loader" class="loader">
+  <div class="loader__ring"></div>
+  <p class="loader__text">Initialising Audio Engine…</p>
+</div>
+
+<!-- ─── APP SHELL ──────────────────────────────────────────── -->
+<div id="app" class="app hidden">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header__brand">
+      <svg class="header__logo" viewBox="0 0 40 40" fill="none">
+        <circle cx="20" cy="20" r="18" stroke="var(--accent)" stroke-width="2"/>
+        <path d="M12 26 Q20 10 28 26" stroke="var(--accent)" stroke-width="2.5" fill="none"/>
+        <circle cx="20" cy="28" r="3" fill="var(--accent)"/>
+      </svg>
+      <span class="header__title">WaveBell</span>
+      <span class="header__badge">v2.0 — MIT</span>
+    </div>
+    <nav class="header__nav">
+      <button class="nav-tab active" data-tab="synth">🎵 Synthesizer</button>
+      <button class="nav-tab" data-tab="bells">🔔 Bell Studio</button>
+      <button class="nav-tab" data-tab="recorder">🎙️ Recorder</button>
+      <button class="nav-tab" data-tab="eq">🎚️ EQ / FX</button>
+      <button class="nav-tab" data-tab="analyzer">📊 Analyzer</button>
+    </nav>
+    <div class="header__controls">
+      <button id="themeBtn" class="icon-btn" title="Toggle theme">🌙</button>
+      <button id="fullscreenBtn" class="icon-btn" title="Fullscreen">⛶</button>
+    </div>
+  </header>
+
+  <!-- MAIN CANVAS AREA -->
+  <section class="viz-section">
+    <canvas id="mainCanvas"></canvas>
+    <div class="viz-overlay">
+      <div class="viz-stats">
+        <span id="statFreq">0 Hz</span>
+        <span id="statAmp">0 dB</span>
+        <span id="statBPM">— BPM</span>
+        <span id="statRMS">RMS: 0</span>
+      </div>
+      <div class="viz-modes">
+        <button class="viz-mode-btn active" data-mode="waveform">Waveform</button>
+        <button class="viz-mode-btn" data-mode="spectrum">Spectrum</button>
+        <button class="viz-mode-btn" data-mode="spectrogram">Spectrogram</button>
+        <button class="viz-mode-btn" data-mode="circular">Circular</button>
+        <button class="viz-mode-btn" data-mode="3d">3D Surface</button>
+        <button class="viz-mode-btn" data-mode="lissajous">Lissajous</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB PANELS -->
+  <main class="panels">
+
+    <!-- ── SYNTHESIZER TAB ── -->
+    <section id="tab-synth" class="panel active">
+      <div class="panel__grid">
+
+        <!-- Oscillator Bank -->
+        <div class="card" id="osc-bank">
+          <h2 class="card__title">Oscillator Bank</h2>
+          <div class="osc-list" id="oscList"></div>
+          <button class="btn btn--outline btn--sm" id="addOscBtn">+ Add Oscillator</button>
+        </div>
+
+        <!-- ADSR Envelope -->
+        <div class="card">
+          <h2 class="card__title">ADSR Envelope</h2>
+          <canvas id="adsrCanvas" width="320" height="120"></canvas>
+          <div class="knob-row">
+            <div class="knob-wrap">
+              <div class="knob" data-param="attack"  data-min="0.001" data-max="4" data-val="0.01" data-label="A"></div>
+              <label>Attack</label><span class="knob-val" id="kv-attack">10ms</span>
+            </div>
+            <div class="knob-wrap">
+              <div class="knob" data-param="decay"   data-min="0.001" data-max="4" data-val="0.1"  data-label="D"></div>
+              <label>Decay</label><span class="knob-val" id="kv-decay">100ms</span>
+            </div>
+            <div class="knob-wrap">
+              <div class="knob" data-param="sustain" data-min="0"     data-max="1" data-val="0.7"  data-label="S"></div>
+              <label>Sustain</label><span class="knob-val" id="kv-sustain">70%</span>
+            </div>
+            <div class="knob-wrap">
+              <div class="knob" data-param="release" data-min="0.001" data-max="8" data-val="0.5"  data-label="R"></div>
+              <label>Release</label><span class="knob-val" id="kv-release">500ms</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Master + LFO -->
+        <div class="card">
+          <h2 class="card__title">Master & LFO</h2>
+          <div class="control-row">
+            <label>Master Volume</label>
+            <input type="range" id="masterVol" min="0" max="1" step="0.01" value="0.7" />
+            <span id="masterVolVal">70%</span>
+          </div>
+          <div class="control-row">
+            <label>Pitch (semitones)</label>
+            <input type="range" id="masterPitch" min="-24" max="24" step="1" value="0" />
+            <span id="masterPitchVal">0</span>
+          </div>
+          <hr class="divider"/>
+          <h3 class="sub-title">LFO</h3>
+          <div class="control-row">
+            <label>LFO Rate</label>
+            <input type="range" id="lfoRate" min="0.1" max="20" step="0.1" value="2" />
+            <span id="lfoRateVal">2 Hz</span>
+          </div>
+          <div class="control-row">
+            <label>LFO Depth</label>
+            <input type="range" id="lfoDepth" min="0" max="100" step="1" value="20" />
+            <span id="lfoDepthVal">20</span>
+          </div>
+          <div class="control-row">
+            <label>LFO Target</label>
+            <select id="lfoTarget">
+              <option value="pitch">Pitch (Vibrato)</option>
+              <option value="volume">Volume (Tremolo)</option>
+              <option value="filter">Filter (Wah)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Keyboard -->
+        <div class="card card--wide">
+          <h2 class="card__title">Virtual Keyboard  <span class="hint">← QWERTY keys or click →</span></h2>
+          <div id="keyboard" class="keyboard"></div>
+          <div class="keyboard-info">
+            <span>Octave: <button id="octDown">−</button> <strong id="octDisplay">4</strong> <button id="octUp">+</button></span>
+            <span>Active Note: <strong id="activeNote">—</strong></span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── BELL STUDIO TAB ── -->
+    <section id="tab-bells" class="panel">
+      <div class="panel__grid">
+
+        <div class="card card--wide">
+          <h2 class="card__title">Bell Synthesis Engine <span class="hint">FM + Additive hybrid</span></h2>
+          <div class="bell-grid">
+            <div class="bell-preset-list" id="bellPresets"></div>
+            <div class="bell-params">
+              <h3>Partial Stack</h3>
+              <div id="partialsList" class="partials-list"></div>
+              <button class="btn btn--sm btn--outline" id="addPartialBtn">+ Partial</button>
+              <hr class="divider"/>
+              <div class="control-row">
+                <label>FM Ratio</label>
+                <input type="range" id="fmRatio" min="0.1" max="10" step="0.1" value="2.756"/>
+                <span id="fmRatioVal">2.756</span>
+              </div>
+              <div class="control-row">
+                <label>FM Index</label>
+                <input type="range" id="fmIndex" min="0" max="20" step="0.1" value="5"/>
+                <span id="fmIndexVal">5</span>
+              </div>
+              <div class="control-row">
+                <label>Decay τ (s)</label>
+                <input type="range" id="bellDecay" min="0.1" max="12" step="0.1" value="3"/>
+                <span id="bellDecayVal">3s</span>
+              </div>
+              <div class="control-row">
+                <label>Inharmonicity</label>
+                <input type="range" id="inharmonicity" min="0" max="0.5" step="0.001" value="0.02"/>
+                <span id="inharmonicityVal">0.020</span>
+              </div>
+              <button class="btn btn--primary" id="strikeBellBtn">🔔 Strike Bell</button>
+              <button class="btn btn--outline" id="saveBellPresetBtn">💾 Save Preset</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="card__title">Bell Decay Envelope</h2>
+          <canvas id="bellEnvCanvas" width="360" height="180"></canvas>
+        </div>
+
+        <div class="card">
+          <h2 class="card__title">Spectrogram (Bell)</h2>
+          <canvas id="bellSpecCanvas" width="360" height="180"></canvas>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ── RECORDER TAB ── -->
+    <section id="tab-recorder" class="panel">
+      <div class="panel__grid">
+        <div class="card card--wide">
+          <h2 class="card__title">🎙️ Microphone Recorder</h2>
+          <div class="rec-controls">
+            <button class="btn btn--danger" id="recBtn">⏺ Record</button>
+            <button class="btn btn--outline" id="stopBtn" disabled>⏹ Stop</button>
+            <button class="btn btn--outline" id="playRecBtn" disabled>▶ Play</button>
+            <button class="btn btn--outline" id="downloadBtn" disabled>⬇ Download WAV</button>
+          </div>
+          <canvas id="recCanvas" width="900" height="140"></canvas>
+          <div id="recTimer" class="rec-timer">00:00.000</div>
+          <div id="recList" class="rec-list"></div>
+        </div>
+        <div class="card">
+          <h2 class="card__title">Recording Analysis</h2>
+          <canvas id="recSpecCanvas" width="360" height="200"></canvas>
+          <div class="analysis-stats" id="recStats"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── EQ / FX TAB ── -->
+    <section id="tab-eq" class="panel">
+      <div class="panel__grid">
+        <div class="card">
+          <h2 class="card__title">10-Band Graphic EQ</h2>
+          <div id="eqBands" class="eq-bands"></div>
+          <div class="eq-presets">
+            <button class="btn btn--sm btn--outline" data-eq="flat">Flat</button>
+            <button class="btn btn--sm btn--outline" data-eq="bass">Bass Boost</button>
+            <button class="btn btn--sm btn--outline" data-eq="vocal">Vocal</button>
+            <button class="btn btn--sm btn--outline" data-eq="presence">Presence</button>
+            <button class="btn btn--sm btn--outline" data-eq="warmth">Warmth</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2 class="card__title">Effects Chain</h2>
+          <div class="fx-grid">
+            <div class="fx-slot" id="fxReverb">
+              <h3>Reverb</h3>
+              <input type="range" class="fx-knob" id="reverbWet" min="0" max="1" step="0.01" value="0.2"/>
+              <label>Wet: <span id="reverbWetVal">20%</span></label>
+              <input type="range" class="fx-knob" id="reverbSize" min="0.01" max="10" step="0.01" value="2"/>
+              <label>Size: <span id="reverbSizeVal">2s</span></label>
+              <label class="toggle"><input type="checkbox" id="reverbOn" checked/> Active</label>
+            </div>
+            <div class="fx-slot" id="fxDelay">
+              <h3>Delay</h3>
+              <input type="range" class="fx-knob" id="delayTime" min="0.01" max="2" step="0.01" value="0.25"/>
+              <label>Time: <span id="delayTimeVal">250ms</span></label>
+              <input type="range" class="fx-knob" id="delayFb" min="0" max="0.95" step="0.01" value="0.4"/>
+              <label>Feedback: <span id="delayFbVal">40%</span></label>
+              <label class="toggle"><input type="checkbox" id="delayOn" checked/> Active</label>
+            </div>
+            <div class="fx-slot" id="fxDistortion">
+              <h3>Distortion</h3>
+              <input type="range" class="fx-knob" id="distAmount" min="0" max="400" step="1" value="0"/>
+              <label>Amount: <span id="distAmountVal">0</span></label>
+              <input type="range" class="fx-knob" id="distWet" min="0" max="1" step="0.01" value="0"/>
+              <label>Wet: <span id="distWetVal">0%</span></label>
+              <label class="toggle"><input type="checkbox" id="distOn"/> Active</label>
+            </div>
+            <div class="fx-slot" id="fxChorus">
+              <h3>Chorus / Flanger</h3>
+              <input type="range" class="fx-knob" id="chorusDepth" min="0" max="0.01" step="0.0001" value="0.003"/>
+              <label>Depth: <span id="chorusDepthVal">3ms</span></label>
+              <input type="range" class="fx-knob" id="chorusRate" min="0.1" max="10" step="0.1" value="1.5"/>
+              <label>Rate: <span id="chorusRateVal">1.5Hz</span></label>
+              <label class="toggle"><input type="checkbox" id="chorusOn"/> Active</label>
+            </div>
+            <div class="fx-slot" id="fxFilter">
+              <h3>Filter</h3>
+              <select id="filterType">
+                <option value="lowpass">Low Pass</option>
+                <option value="highpass">High Pass</option>
+                <option value="bandpass">Band Pass</option>
+                <option value="notch">Notch</option>
+                <option value="peaking">Peaking</option>
+              </select>
+              <input type="range" class="fx-knob" id="filterFreq" min="20" max="20000" step="1" value="8000"/>
+              <label>Freq: <span id="filterFreqVal">8000Hz</span></label>
+              <input type="range" class="fx-knob" id="filterQ" min="0.1" max="30" step="0.1" value="1"/>
+              <label>Q: <span id="filterQVal">1</span></label>
+              <label class="toggle"><input type="checkbox" id="filterOn" checked/> Active</label>
+            </div>
+            <div class="fx-slot" id="fxCompressor">
+              <h3>Compressor</h3>
+              <input type="range" class="fx-knob" id="compThresh" min="-60" max="0" step="1" value="-24"/>
+              <label>Threshold: <span id="compThreshVal">-24dB</span></label>
+              <input type="range" class="fx-knob" id="compRatio" min="1" max="20" step="0.5" value="4"/>
+              <label>Ratio: <span id="compRatioVal">4:1</span></label>
+              <label class="toggle"><input type="checkbox" id="compOn" checked/> Active</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── ANALYZER TAB ── -->
+    <section id="tab-analyzer" class="panel">
+      <div class="panel__grid">
+        <div class="card card--wide">
+          <h2 class="card__title">Frequency Analyzer — FFT 8192</h2>
+          <canvas id="fftCanvas" width="900" height="260"></canvas>
+          <div class="fft-controls">
+            <label>FFT Size:
+              <select id="fftSize">
+                <option value="1024">1024</option>
+                <option value="2048">2048</option>
+                <option value="4096">4096</option>
+                <option value="8192" selected>8192</option>
+                <option value="16384">16384</option>
+              </select>
+            </label>
+            <label>Window:
+              <select id="fftWindow">
+                <option>Hann</option>
+                <option>Hamming</option>
+                <option>Blackman</option>
+                <option>Rectangular</option>
+              </select>
+            </label>
+            <label>Scale:
+              <select id="fftScale">
+                <option>dBFS</option>
+                <option>Linear</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="card">
+          <h2 class="card__title">Phase Correlation (Stereo)</h2>
+          <canvas id="phaseCanvas" width="360" height="240"></canvas>
+        </div>
+        <div class="card">
+          <h2 class="card__title">Pitch Detector (YIN)</h2>
+          <div class="pitch-display" id="pitchDisplay">
+            <div class="pitch-note" id="pitchNote">—</div>
+            <div class="pitch-cents" id="pitchCents">0¢</div>
+            <div class="pitch-meter" id="pitchMeter"><div class="pitch-needle" id="pitchNeedle"></div></div>
+          </div>
+          <canvas id="pitchCanvas" width="360" height="120"></canvas>
+        </div>
+      </div>
+    </section>
+
+  </main><!-- /panels -->
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <span>WaveBell v2.0 • Built with 🧠 Web Audio API • MIT License • Aranya2801</span>
+    <span id="cpuMeter">CPU: 0%</span>
+    <span id="latencyMeter">Latency: 0ms</span>
+  </footer>
+
+</div><!-- /app -->
+
+<!-- TOAST -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="src/engine.js" type="module"></script>
+</body>
+</html>
