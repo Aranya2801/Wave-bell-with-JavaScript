@@ -1,298 +1,140 @@
-# 🔔 WaveBell — Advanced Audio Synthesizer & Real-Time Visualizer
+# WaveBell
 
-<p align="center">
-  <img src="favicon.svg" width="80" alt="WaveBell Logo"/>
-  <br/>
-  <strong>A research-grade, zero-dependency Web Audio synthesizer built entirely in vanilla JavaScript.</strong>
-  <br/><br/>
-  <img src="https://img.shields.io/badge/License-MIT-6c63ff?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/JavaScript-ES2022-f7c566?style=for-the-badge&logo=javascript" />
-  <img src="https://img.shields.io/badge/Web%20Audio%20API-Level%202-43e6cb?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/Zero-Dependencies-ff6584?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/PRs-Welcome-success?style=for-the-badge" />
-</p>
+A browser synth and bell modelling playground, written in plain JavaScript on top of the Web Audio API. No framework, no build step, no dependencies.
 
----
+Live demo: https://aranya2801.github.io/Wave-bell-with-JavaScript/
 
-## 🎯 What Is WaveBell?
+It started as a small "make a bell sound with JavaScript" experiment and grew into five tabs sharing one audio graph:
 
-WaveBell is a **production-quality, browser-based digital audio workstation** that demonstrates the full capability of the Web Audio API. It was designed to be used *daily* — as a sound design playground, music creation tool, audio analysis suite, and teaching instrument for DSP concepts.
+* A polyphonic synth with up to six oscillators per voice, ADSR, an LFO that can target pitch, volume or a filter, and a 5-octave keyboard (mouse, touch or computer keys).
+* Bell Studio, a modal bell model where each mode has its own frequency ratio, amplitude and decay, with an FM layer on top. Eight presets, editable modes, JSON import/export and WAV export rendered offline.
+* A mic recorder with the browser's voice processing turned off, a take list, WAV download, and per-take analysis (levels, averaged spectrum, median pitch).
+* A 10-band graphic EQ with its response curve, followed by compressor, filter, distortion, delay, convolution reverb and stereo chorus.
+* An analyzer tab: FFT up to 32768 points with a choice of window, a stereo goniometer with a correlation meter, and a YIN tuner.
 
-Unlike most web-audio demos, WaveBell is:
-- **Zero dependencies** — no npm, no bundler, no framework
-- **Research-grade DSP** — implements YIN pitch detection, FM+additive bell synthesis, convolution reverb
-- **Real-time everything** — all visualizations run at 60fps using `requestAnimationFrame`
-- **Production-ready UI** — dark/light theme, responsive layout, keyboard accessible
+The main canvas at the top shows whatever is playing as a waveform, log spectrum, spectrogram, circular plot, 3D waterfall or X-Y plot.
 
----
+## The research part
 
-## ✨ Features
+Two pieces of the project go beyond "wire up some nodes", and both are written up in [docs/dsp-notes.md](docs/dsp-notes.md).
 
-### 🎵 Synthesizer Engine
-| Feature | Details |
-|---|---|
-| Oscillator Bank | Stack unlimited oscillators: sine, square, sawtooth, triangle |
-| ADSR Envelope | Attack / Decay / Sustain / Release with visual canvas preview |
-| LFO | Modulate pitch (vibrato), volume (tremolo), or filter frequency (wah) |
-| Virtual Keyboard | 5-octave mouse/touch piano + QWERTY keyboard mapping |
-| Polyphony | True per-note voice allocation, multiple simultaneous notes |
-| Pitch Shifting | ±24 semitones real-time master pitch |
+### Bell modelling
 
-### 🔔 Bell Synthesis Studio
-| Feature | Details |
-|---|---|
-| FM Synthesis | Carrier + modulator with configurable ratio and index |
-| Additive Partials | N-partial stack with individual ratio tuning |
-| Inharmonicity | Physical-model inharmonicity coefficient |
-| 8 Factory Presets | Church Bell, Tubular Bell, Crystal Glass, Steel Drum, Wind Chime, Tibetan Bowl, Cow Bell, Gong |
-| Save Custom Presets | Save unlimited user presets in-session |
-| Decay Envelope Viewer | Live animated exponential decay visualizer |
-| Real-time Spectrogram | FFT spectrogram of bell partials |
+Each bell is a sum of decaying sinusoids, `f_k = f0 · r_k`, with a decay time per mode, `τ_k = τ / r_k^p`, so high modes die out quickly and the hum keeps ringing. Mode ratios for the church bell (hum, prime, tierce, quint, nominal ...) and for tubular bells (free-free bar modes 1 : 2.756 : 5.404 : 8.933) come from Fletcher & Rossing. The model also has an inharmonicity stretch, split-mode beating and a Chowning FM layer whose index decays faster than its amplitude.
 
-### 🎙️ Microphone Recorder
-| Feature | Details |
-|---|---|
-| Live Mic Capture | Browser MediaRecorder API with live waveform |
-| Millisecond Timer | HH:MM:SS.mmm precision recording timer |
-| Multi-take Library | All recordings kept in session list with playback |
-| Download | Export as WebM audio file |
-| Live Waveform | Real-time mic waveform drawn during recording |
+### Pitch detection
 
-### 🎚️ 6-Slot FX Chain
-| Effect | Parameters |
-|---|---|
-| Convolution Reverb | Wet mix, Room size (generates impulse response) |
-| Stereo Delay | Time, Feedback, with anti-feedback limiter |
-| Waveshaper Distortion | Drive amount, Wet/Dry mix |
-| Chorus / Flanger | Depth, Rate via LFO modulation |
-| Biquad Filter | Low/High/Band/Notch/Peaking, Frequency, Q |
-| Dynamics Compressor | Threshold, Ratio, Attack, Release |
+The tuner uses YIN. While testing it against plain autocorrelation on synthetic signals with known f0, I found two problems with the textbook version and changed it. The full tables are in [docs/pitch-evaluation.md](docs/pitch-evaluation.md), generated by `scripts/eval-pitch.mjs`. The short version, as gross pitch error rate (more than 20% off) over 17 notes × 8 noise seeds:
 
-### 🎛️ 10-Band Graphic EQ
-- Bands: 32, 64, 125, 250, 500, 1k, 2k, 4k, 8k, 16kHz
-- ±12 dB per band via vertical sliders
-- One-click presets: **Flat**, **Bass Boost**, **Vocal**, **Presence**, **Warmth**
+| | sine, 5 dB SNR | sawtooth, 5 dB | sawtooth, 10 dB |
+|---|---|---|---|
+| YIN as in the paper (θ = 0.1) | 75.7% | 77.2% | 27.9% |
+| YIN, modified fallback (θ = 0.1) | 0.0% | 0.0% | 27.9% |
+| YIN, modified fallback (θ = 0.2), used in the app | 0.0% | 0.0% | 0.0% |
+| autocorrelation peak | 0.7% | 3.7% | 5.9% |
 
-### 📊 Analysis Suite
-| Tool | Details |
-|---|---|
-| Waveform | Anti-aliased time-domain with gradient fill + mirror |
-| Spectrum | Frequency-colored bar chart with log frequency axis |
-| Spectrogram | Scrolling waterfall with HSL color mapping |
-| Circular | Oscilloscope polar transform |
-| 3D Surface | Rotating perspective frequency surface |
-| Lissajous / X-Y | Stereo phase correlation plot |
-| FFT Analyzer | Up to 16384-point FFT, switchable window functions |
-| Phase Correlation | Stereo goniometer in real time |
-| YIN Pitch Detector | Autocorrelation-based pitch tracking with cent accuracy |
+1. When no dip falls under the threshold, the paper takes the global minimum. On noisy input that is often at 2T or 3T, so you get sub-octave errors. Retrying with the threshold raised to just above the minimum and taking the first dip fixes it.
+2. θ = 0.1 fails in a narrow SNR band where the dips at T and 2T both sit right at 0.1 and the 2T one is slightly lower. It is the only θ in the sweep that fails at 10 dB. 0.2 is clean everywhere I tested.
 
----
+There's also a section on what YIN reports for the bell presets. For inharmonic sounds it locks onto near-common periods (0.918 × mode 1 for the tubular bell, because 2.756 ≈ 3 × 0.9187), which is not the pitch a listener would name.
 
-## 🚀 Quick Start
+All of this is on synthetic signals only. Testing on a labelled real-audio pitch dataset is the next step before saying anything general about the modified fallback.
 
-### Option 1 — GitHub Pages (Live Demo)
+## Running it
+
+It's a static page, but browsers won't load ES modules from `file://`, so serve the folder with anything:
+
 ```
-https://aranya2801.github.io/Wave-bell-with-JavaScript/
-```
-
-### Option 2 — Local (no build step needed)
-```bash
 git clone https://github.com/Aranya2801/Wave-bell-with-JavaScript.git
 cd Wave-bell-with-JavaScript
-
-# Any local web server works — here are three options:
-python3 -m http.server 8080
-# OR
-npx serve .
-# OR
-npx live-server
-
-# Then open: http://localhost:8080
+python -m http.server 8080
 ```
 
-> **Note:** Browsers block AudioContext without a user gesture. Click anywhere or press any key to initialise the audio engine.
+Then open http://localhost:8080 and click "Start audio". (`npx serve .` works too.) The mic needs `localhost` or HTTPS.
 
----
+Checked in desktop Chrome. Everything it uses is also available in Firefox, Edge and Safari, but those have had less testing. Safari's MediaRecorder writes mp4/AAC instead of webm, which the recorder handles, but it hasn't been tried there yet.
 
-## ⌨️ Keyboard Reference
+## Tests and the evaluation script
 
-| Key | Note | | Key | Note |
-|---|---|---|---|---|
-| `A` | C | | `W` | C# |
-| `S` | D | | `E` | D# |
-| `D` | E | | `F` | F  |
-| `T` | F# | | `G` | G  |
-| `Y` | G# | | `H` | A  |
-| `U` | A# | | `J` | B  |
-| `K` | C+1 | | `L` | D+1 |
-
-Use `Z` / `X` or the on-screen buttons to shift octaves.
-
----
-
-## 🏗️ Architecture
+The DSP code (FFT, windows, YIN, WAV encoder, bell model, analysis helpers) is plain functions with no browser dependencies, so it runs under Node's built-in test runner. Node 18 or newer:
 
 ```
-Wave-bell-with-JavaScript/
-├── index.html              ← App shell (no framework)
-├── src/
-│   ├── engine.js           ← All audio & UI logic (~900 lines)
-│   └── styles.css          ← Full CSS design system (~600 lines)
-├── assets/
-│   └── icons/
-│       └── favicon.svg
-├── docs/
-│   └── DSP_NOTES.md        ← Algorithm documentation
-├── .github/
-│   └── workflows/
-│       └── deploy.yml      ← GitHub Pages auto-deploy
-├── LICENSE                 ← MIT
-└── README.md
+npm test                 # 20 unit tests
+node scripts/eval-pitch.mjs   # rewrites docs/pitch-evaluation.md, takes ~25 s
 ```
 
-### Module Breakdown (`engine.js`)
+GitHub Actions runs the tests on every push.
+
+## Keys
+
+| key | does |
+|---|---|
+| A W S E D F T G Y H U J K O L P ; | notes, C to E an octave up (white keys on the home row, black keys above) |
+| Z / X | octave down / up |
+| Esc | all notes off, also cuts ringing bells |
+
+While the Bell Studio tab is open, the keyboard strikes the current bell at the pressed pitch instead of playing the synth.
+
+## Layout
 
 ```
-AudioEngine     — AudioContext lifecycle, node graph backbone
-EQ              — 10 BiquadFilter nodes chained in series
-FXChain         — Parallel wet/dry buses for each effect
-Synthesizer     — Voice allocation, ADSR, LFO routing
-BellEngine      — FM carrier/modulator + N-partial additive stack
-Recorder        — MediaRecorder wrapper + WAV export
-PitchDetector   — YIN autocorrelation algorithm (O(N) optimised)
-Visualizer      — 6 real-time render modes via Canvas 2D API
-UIController    — DOM wiring, knob drag handlers, animation loops
+index.html
+favicon.svg
+src/
+  styles.css
+  js/
+    main.js            DOM wiring and the render loop
+    audio/             everything that creates Web Audio nodes
+      graph.js         master chain and analysers
+      synth.js         voices, ADSR, LFO routing
+      bell-voice.js    builds one bell strike (live or offline)
+      eq.js, fx.js     EQ and the effect slots
+      recorder.js      getUserMedia + MediaRecorder
+    dsp/               pure functions, no DOM, unit tested
+      bell.js          presets and the mode/decay maths
+      pitch.js         YIN and the autocorrelation baseline
+      fft.js, windows.js, wav.js, analysis.js, notes.js, signals.js
+    ui/                canvas drawing and widgets
+test/dsp.test.mjs
+scripts/eval-pitch.mjs
+docs/dsp-notes.md, docs/pitch-evaluation.md
 ```
 
-### Signal Flow
+Signal flow:
+
 ```
-[Oscillators / Bell / Mic]
-        ↓
-  [Master Gain]
-        ↓
-  [10-Band EQ]
-        ↓
-  [FX Chain: Compressor → Filter → Distortion → Delay → Reverb → Chorus]
-        ↓
-  [Analyser (FFT/Waveform data)]  ←── all visualizers read from here
-        ↓
-  [Stereo Splitter] → [Analyser L] + [Analyser R]  ←── phase meter
-        ↓
-  [AudioContext.destination]  ←── speakers
+synth bus ─┐
+bell bus  ─┼─> volume -> 10-band EQ -> compressor -> filter -> distortion
+take play ─┘        -> delay -> reverb -> chorus -> limiter -> speakers
+                                                        └────> analysers
+mic ──────────────────────────────────────────────────────────> analysers only
 ```
 
----
+Each effect slot crossfades between a bypass path and the effect path when you toggle it, so nothing gets reconnected while audio is running. The limiter at the end (DynamicsCompressor, −1 dB, 20:1) is there because delay feedback plus distortion plus a bass boost can easily go over 0 dBFS.
 
-## 🧪 DSP Algorithms
+## Known limitations
 
-### YIN Pitch Detection
-The pitch detector implements the **YIN algorithm** (de Cheveigné & Kawahara, 2002):
-1. Compute squared difference function over lag values `τ`
-2. Apply cumulative mean normalisation to flatten the curve
-3. Find first minimum below threshold `θ = 0.1`
-4. Refine using parabolic interpolation for sub-bin accuracy
+* All synthesis uses built-in nodes on the audio thread, but YIN and the big FFTs run on the main thread. On a slow laptop the 32768-point FFT view can drop frames. Moving analysis into an AudioWorklet or a Web Worker would fix it.
+* The bell beating is two detuned sinusoids per mode, not a real split-mode model with separate decay rates.
+* Glass, bowl, cow bell and gong mode ratios were tuned by ear. Only the church bell and the bar-based presets use published ratios.
+* The reverb impulse response is decaying white noise. It sounds fine as a room but has no early reflections.
+* No MIDI input yet.
 
-### FM Bell Synthesis
-Based on Chowning's FM synthesis (1973):
-```
-output(t) = A(t) · sin(2π·fc·t + I · sin(2π·fm·t))
-```
-Where:
-- `fc` = carrier frequency (fundamental)
-- `fm` = modulator frequency = `fc × ratio`  
-- `I` = FM index (controls brightness / number of sidebands)
-- `A(t)` = exponential decay envelope
+## Ideas for later
 
-### Convolution Reverb IR
-The impulse response is generated algorithmically:
-```javascript
-IR[i] = rand(-1,1) × (1 - i/length)^decay
-```
-This approximates a diffuse reverb tail without loading external audio files.
+* Web MIDI input
+* Pitch detection in a worker, and an evaluation on real recordings
+* Fitting bell presets from a recording: pick spectral peaks, estimate each mode's decay from the spectrogram, write a preset
+* A proper virtual-pitch (strike note) estimator for bells
 
----
+## References
 
-## 📐 Browser Support
+* J. Chowning, "The Synthesis of Complex Audio Spectra by Means of Frequency Modulation", J. Audio Eng. Soc. 21(7), 1973.
+* A. de Cheveigné and H. Kawahara, "YIN, a fundamental frequency estimator for speech and music", J. Acoust. Soc. Am. 111(4), 2002.
+* N. H. Fletcher and T. D. Rossing, The Physics of Musical Instruments, 2nd ed., Springer, 1998.
+* T. D. Rossing, Science of Percussion Instruments, World Scientific, 2000.
+* W3C, Web Audio API: https://www.w3.org/TR/webaudio/
 
-| Browser | Support | Notes |
-|---|---|---|
-| Chrome 94+ | ✅ Full | Recommended |
-| Firefox 89+ | ✅ Full | |
-| Safari 15.4+ | ✅ Full | Requires explicit user gesture |
-| Edge 94+ | ✅ Full | |
-| Mobile Chrome | ✅ Good | Tap to initialise |
-| Mobile Safari | ⚠️ Partial | AudioWorklet limited |
+## License
 
----
-
-## 🔧 Configuration
-
-All tunable constants are at the top of `engine.js`:
-
-```javascript
-// Bell presets — add your own!
-const BELL_PRESETS = [
-  { name:'My Bell', fmRatio:2.5, fmIndex:7, decay:4, inharmonicity:0.015, partials:[1,2,3.2] },
-  ...
-];
-
-// EQ centre frequencies (Hz)
-const EQ_FREQS = [32,64,125,250,500,1000,2000,4000,8000,16000];
-
-// QWERTY → note mapping
-const QWERTY_MAP = { 'a':'C', 'w':'C#', 's':'D', ... };
-```
-
----
-
-## 🗺️ Roadmap
-
-- [ ] **MIDI support** — Web MIDI API input/output
-- [ ] **AudioWorklet DSP** — Move synthesis to dedicated thread
-- [ ] **Wavetable synthesis** — Custom waveform drawing via canvas
-- [ ] **Chord mode** — One-key chord inversions
-- [ ] **Export to WAV** — Offline rendering via OfflineAudioContext
-- [ ] **Preset sharing** — Export/import JSON preset files
-- [ ] **Arpeggiator** — BPM-synced note sequencer
-- [ ] **Step Sequencer** — 16-step pattern editor
-
----
-
-## 🤝 Contributing
-
-Pull requests are warmly welcome. For major changes, please open an issue first.
-
-```bash
-# Fork the repo, then:
-git checkout -b feature/your-feature
-# Make your changes
-git commit -m "feat: describe your change"
-git push origin feature/your-feature
-# Open a PR!
-```
-
-**Coding style:** vanilla ES2022, no linter config needed, keep files self-contained.
-
----
-
-## 📚 References & Acknowledgements
-
-- [Web Audio API Spec — W3C](https://www.w3.org/TR/webaudio/)
-- Chowning, J. (1973). *The Synthesis of Complex Audio Spectra by Means of Frequency Modulation.* JAES.
-- de Cheveigné, A. & Kawahara, H. (2002). *YIN, a fundamental frequency estimator for speech and music.* JASA.
-- Risset, J.C. (1969). *An Introductory Catalog of Computer-Synthesized Sounds.* Bell Laboratories.
-- [MDN Web Audio API Documentation](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API)
-
----
-
-## 📄 License
-
-**MIT** © 2025 [Aranya2801](https://github.com/Aranya2801)
-
-See [LICENSE](./LICENSE) for full text.
-
----
-
-<p align="center">
-  Built with 💜 and the Web Audio API &nbsp;·&nbsp; No frameworks. No build tools. Just JavaScript.
-</p>
+MIT, see [LICENSE](LICENSE). Made by Aranya Ghosh.
