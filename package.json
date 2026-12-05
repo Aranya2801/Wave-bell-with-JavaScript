@@ -1,0 +1,14 @@
+{
+  "name": "wavebell",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Browser synth and bell modelling playground built on the Web Audio API",
+  "type": "module",
+  "scripts": {
+    "start": "python -m http.server 8080",
+    "test": "node --test test/*.test.mjs",
+    "eval": "node scripts/eval-pitch.mjs"
+  },
+  "author": "Aranya Ghosh",
+  "license": "MIT"
+}
