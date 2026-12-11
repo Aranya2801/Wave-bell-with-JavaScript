@@ -2,7 +2,10 @@
 
 A browser synth and bell modelling playground, written in plain JavaScript on top of the Web Audio API. No framework, no build step, no dependencies.
 
-Live demo: https://aranya2801.github.io/Wave-bell-with-JavaScript/
+[![Live demo](https://img.shields.io/badge/demo-live-2ea44f?logo=github)](https://aranya2801.github.io/Wave-bell-with-JavaScript/)
+[![tests](https://github.com/Aranya2801/Wave-bell-with-JavaScript/actions/workflows/test.yml/badge.svg)](https://github.com/Aranya2801/Wave-bell-with-JavaScript/actions/workflows/test.yml)
+
+**Live demo:** [aranya2801.github.io/Wave-bell-with-JavaScript](https://aranya2801.github.io/Wave-bell-with-JavaScript/) (open it in Chrome, Edge or Firefox and click "Start audio")
 
 It started as a small "make a bell sound with JavaScript" experiment and grew into five tabs sharing one audio graph:
 
